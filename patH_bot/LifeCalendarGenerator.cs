@@ -67,7 +67,7 @@ namespace patH_bot
                         int x = leftMargin + col * cellSize;
                         int y = topMargin + row * cellSize;
 
-                        // отступ внутпри клетки, для границ
+                        // отступ внутри клетки, для границ
 
                         var rect = new Rectangle(x + 1, y + 1, cellSize - 2, cellSize - 2);
 
@@ -86,7 +86,7 @@ namespace patH_bot
 
                 for (int age = 10; age <= years; age += 10)
                 {
-                    int rowIndex = age - 1;
+                    int rowIndex = age;
 
                     if (rowIndex < 0 || rowIndex >= rows)
                         continue;

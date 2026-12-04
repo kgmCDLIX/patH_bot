@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+﻿﻿using System.Globalization;
 using Telegram.Bot;
 using Telegram.Bot.Exceptions;
 using Telegram.Bot.Polling;
@@ -42,7 +42,7 @@ internal class Program
                             chatId: u.ChatId,
                             photo: new Telegram.Bot.Types.InputFileStream(stream, "life_calendar.png"),
                             caption: "Еженедельное обновление",
-                            replyMarkup: ChangeDateKeyboard(),
+                            replyMarkup: DateKeyboard(true),
                             cancellationToken: cts.Token
                         );
 
@@ -98,7 +98,7 @@ internal class Program
 
                     await bot.SendMessage(
                         chatId: chatId,
-                        text: "Ок! Пришли дату рождения в формате *дд.мм.гггг*.\nНапример: `15.03.1998`",
+                        text: "Пришли дату рождения в формате *дд.мм.гггг*\n\nНапример: `15.03.1998`",
                         parseMode: ParseMode.Markdown,
                         cancellationToken: cancellationToken
                     );
@@ -121,43 +121,18 @@ internal class Program
 
             if (text.StartsWith("/start", StringComparison.OrdinalIgnoreCase))
             {
-                // если даты ещё нет — просим
-                if (user.BirthDate is null)
-                {
-                    repo.SetState(chatIdMsg, UserState.WaitingForBirthDate);
-
-                    await bot.SendMessage(
-                        chatId: chatIdMsg,
-                        text: "Привет! Отправь дату рождения в формате *дд.мм.гггг* (например, `15.03.1998`).\n" +
-                              "Я запомню её и буду присылать новую табличку каждый понедельник в 12:00 (МСК).",
-                        parseMode: ParseMode.Markdown,
-                        cancellationToken: cancellationToken
-                    );
-                }
-                else
-                {
-                    await bot.SendMessage(
-                        chatId: chatIdMsg,
-                        text: "Дата уже сохранена. Если нужно - поменяй её кнопкой ниже.",
-                        replyMarkup: ChangeDateKeyboard(),
-                        cancellationToken: cancellationToken
-                    );
-                }
-
-                return;
-            }
-
-            if (text.StartsWith("/life", StringComparison.OrdinalIgnoreCase))
-            {
-                // ввести/изменить дату
-                repo.SetState(chatIdMsg, UserState.WaitingForBirthDate);
+                repo.SetState(chatIdMsg, UserState.None);
+                bool hasBirthDate = user.BirthDate is not null;
 
                 await bot.SendMessage(
                     chatId: chatIdMsg,
-                    text: "Пришли дату рождения в формате *дд.мм.гггг*.\nНапример: `15.03.1998`",
-                    parseMode: ParseMode.Markdown,
+                    text: hasBirthDate
+                        ? "Дата сохранена. При необходимости измени её кнопкой ниже."
+                        : "Привет, установи дату рождения, я буду присылать календарь каждый понедельник в 12:00 (по мск)",
+                    replyMarkup: DateKeyboard(hasBirthDate),
                     cancellationToken: cancellationToken
                 );
+
                 return;
             }
 
@@ -172,7 +147,7 @@ internal class Program
                         chatId: chatIdMsg,
                         photo: new Telegram.Bot.Types.InputFileStream(stream, "life_calendar.png"),
                         caption: "Вот твоя жизнь в неделях:",
-                        replyMarkup: ChangeDateKeyboard(),
+                        replyMarkup: DateKeyboard(true),
                         cancellationToken: cancellationToken
                     );
 
@@ -192,8 +167,10 @@ internal class Program
             // обычный ответ
             await bot.SendMessage(
                 chatId: chatIdMsg,
-                text: "Нажми «Изменить дату» или отправь /life.",
-                replyMarkup: ChangeDateKeyboard(),
+                text: user.BirthDate is null
+                    ? "Нажми «Установить дату»."
+                    : "Нажми «Изменить дату».",
+                replyMarkup: DateKeyboard(user.BirthDate is not null),
                 cancellationToken: cancellationToken
             );
         }
@@ -212,12 +189,14 @@ internal class Program
         }
     }
 
-    private static InlineKeyboardMarkup ChangeDateKeyboard() =>
-        new InlineKeyboardMarkup(InlineKeyboardButton.WithCallbackData("Изменить дату", "change_date"));
+    private static InlineKeyboardMarkup DateKeyboard(bool hasBirthDate) =>
+        new InlineKeyboardMarkup(InlineKeyboardButton.WithCallbackData(
+            hasBirthDate ? "Изменить дату" : "Установить дату",
+            "change_date"
+        ));
 
     private static bool TryParseBirthDate(string text, out DateOnly birthDate)
     {
-        // Основной: dd.MM.yyyy
         if (DateOnly.TryParseExact(
                 text,
                 "dd.MM.yyyy",
@@ -245,7 +224,7 @@ internal class Program
             12, 0, 0,
             DateTimeKind.Unspecified
         ).AddDays(daysUntilMonday);
-        
+
         if (daysUntilMonday == 0 && nowLocal.TimeOfDay >= new TimeSpan(12, 0, 0))
             targetLocal = targetLocal.AddDays(7);
 
