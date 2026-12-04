@@ -16,7 +16,7 @@ internal class Program
 
         SQLitePCL.Batteries.Init();
 
-        var token = "---";
+        var token = "8289692825:AAFRu222KvpJBFIeQHQaoLZERouqr-SkxeI";
 
         var botClient = new TelegramBotClient(token);
         var cts = new CancellationTokenSource();
